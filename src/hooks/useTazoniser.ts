@@ -12,7 +12,18 @@
 // ============================================================
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { getSupabaseBrowser } from "@/lib/supabase-browser";
+// All DB access goes through /api/tazoniser (server-side, session-checked).
+async function api(action: string, payload: Record<string, unknown>): Promise<void> {
+  const res = await fetch("/api/tazoniser", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ action, ...payload }),
+  });
+  if (!res.ok) {
+    console.error(`[tazoniser] ${action} failed:`, res.status, await res.text());
+  }
+}
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -121,54 +132,21 @@ function updateTaskInState(
 // tasks, subtasks, and member rosters.
 
 async function fetchState(email: string): Promise<TazoniserState> {
-  const sb = getSupabaseBrowser();
-
-  // Round 1 (parallel): owned lists + membership links
-  const [{ data: ownedListsRaw }, { data: memberLinksRaw }] = await Promise.all([
-    sb.from("tazoniser_lists").select("*").eq("user_email", email).order("created_at"),
-    sb.from("tazoniser_list_members").select("list_id").eq("user_email", email),
-  ]);
-
-  const ownedLists = (ownedListsRaw ?? []) as ListRow[];
-  const ownedIds = new Set(ownedLists.map((l) => l.id));
-  const foreignIds = ((memberLinksRaw ?? []) as { list_id: string }[])
-    .map((r) => r.list_id)
-    .filter((id) => !ownedIds.has(id));
-
-  // Round 2 (parallel): shared list details + user's generic tasks
-  const [sharedListsData, genericTasksData] = await Promise.all([
-    foreignIds.length > 0
-      ? sb.from("tazoniser_lists").select("*").in("id", foreignIds).order("created_at")
-          .then((r) => (r.data ?? []) as ListRow[])
-      : Promise.resolve([] as ListRow[]),
-    sb.from("tazoniser_tasks").select("*")
-      .eq("user_email", email).eq("list_id", "generic").order("created_at")
-      .then((r) => (r.data ?? []) as TaskRow[]),
-  ]);
-
-  const allLists = [...ownedLists, ...sharedListsData];
-  const allListIds = allLists.map((l) => l.id);
-
-  // Round 3 (parallel): tasks for all accessible lists + member rosters
-  const [listTasksData, membersData] = await Promise.all([
-    allListIds.length > 0
-      ? sb.from("tazoniser_tasks").select("*").in("list_id", allListIds).order("created_at")
-          .then((r) => (r.data ?? []) as TaskRow[])
-      : Promise.resolve([] as TaskRow[]),
-    allListIds.length > 0
-      ? sb.from("tazoniser_list_members").select("*").in("list_id", allListIds)
-          .then((r) => (r.data ?? []) as ListMemberRow[])
-      : Promise.resolve([] as ListMemberRow[]),
-  ]);
-
-  // Round 4: subtasks keyed by task ID
-  const allTaskIds = [...genericTasksData, ...listTasksData].map((t) => t.id);
-  let rawSubTasks: SubTaskRow[] = [];
-  if (allTaskIds.length > 0) {
-    const { data } = await sb.from("tazoniser_subtasks").select("*")
-      .in("task_id", allTaskIds).order("created_at");
-    rawSubTasks = (data ?? []) as SubTaskRow[];
-  }
+  const res = await fetch("/api/tazoniser", { credentials: "same-origin" });
+  if (!res.ok) throw new Error(`Failed to load Tazoniser state (${res.status})`);
+  const {
+    lists: allLists,
+    genericTasks: genericTasksData,
+    listTasks: listTasksData,
+    members: membersData,
+    subtasks: rawSubTasks,
+  } = (await res.json()) as {
+    lists: ListRow[];
+    genericTasks: TaskRow[];
+    listTasks: TaskRow[];
+    members: ListMemberRow[];
+    subtasks: SubTaskRow[];
+  };
 
   // Build lookup maps
   const subTaskMap = new Map<string, SubTask[]>();
@@ -221,17 +199,22 @@ export function useTazoniser(userEmail: string | null) {
     if (loadedEmailRef.current === userEmail) return;
     loadedEmailRef.current = userEmail;
     setHydrated(false);
-    fetchState(userEmail).then((s) => {
-      setState(s);
-      setHydrated(true);
-    });
+    fetchState(userEmail)
+      .then((s) => {
+        setState(s);
+        setHydrated(true);
+      })
+      .catch((e) => {
+        console.error("[tazoniser] load failed:", e);
+        loadedEmailRef.current = null; // allow retry on next render
+      });
   }, [userEmail]);
 
   // Polling — keeps shared lists in sync for all collaborators
   useEffect(() => {
     if (!userEmail || !hydrated) return;
     const id = setInterval(() => {
-      fetchState(userEmail).then(setState);
+      fetchState(userEmail).then(setState).catch((e) => console.error("[tazoniser] poll failed:", e));
     }, POLL_INTERVAL_MS);
     return () => clearInterval(id);
   }, [userEmail, hydrated]);
@@ -243,19 +226,12 @@ export function useTazoniser(userEmail: string | null) {
     const id = crypto.randomUUID();
     const task: Task = { id, text: text.trim(), comment: "", subTasks: [], createdAt: Date.now() };
     setState((s) => ({ ...s, genericList: [...s.genericList, task] }));
-    await getSupabaseBrowser().from("tazoniser_tasks").insert({
-      id,
-      user_email: userEmail,
-      list_id: "generic",
-      title: task.text,
-      done: false,
-      comment: "",
-    });
+    await api("addTask", { id, text: task.text });
   }, [userEmail]);
 
   const removeTask = useCallback(async (taskId: string) => {
     setState((s) => ({ ...s, genericList: s.genericList.filter((t) => t.id !== taskId) }));
-    await getSupabaseBrowser().from("tazoniser_tasks").delete().eq("id", taskId);
+    await api("deleteTask", { taskId });
   }, []);
 
   const completeTask = useCallback(async (taskId: string) => {
@@ -268,7 +244,7 @@ export function useTazoniser(userEmail: string | null) {
         doneList: [...s.doneList, task],
       };
     });
-    await getSupabaseBrowser().from("tazoniser_tasks").update({ done: true }).eq("id", taskId);
+    await api("updateTask", { taskId, done: true });
   }, []);
 
   const addCommentToTask = useCallback(async (taskId: string, comment: string) => {
@@ -280,7 +256,7 @@ export function useTazoniser(userEmail: string | null) {
         t.id === taskId ? { ...t, comment: trimmed } : t
       ),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").update({ comment: trimmed }).eq("id", taskId);
+    await api("updateTask", { taskId, comment: trimmed });
   }, []);
 
   // ── Done List ─────────────────────────────────────────────────
@@ -295,12 +271,12 @@ export function useTazoniser(userEmail: string | null) {
         genericList: [...s.genericList, task],
       };
     });
-    await getSupabaseBrowser().from("tazoniser_tasks").update({ done: false }).eq("id", taskId);
+    await api("updateTask", { taskId, done: false });
   }, []);
 
   const removeDoneTask = useCallback(async (taskId: string) => {
     setState((s) => ({ ...s, doneList: s.doneList.filter((t) => t.id !== taskId) }));
-    await getSupabaseBrowser().from("tazoniser_tasks").delete().eq("id", taskId);
+    await api("deleteTask", { taskId });
   }, []);
 
   // ── Dynamic Lists ─────────────────────────────────────────────
@@ -327,11 +303,7 @@ export function useTazoniser(userEmail: string | null) {
         ],
       };
     });
-    await getSupabaseBrowser().from("tazoniser_lists").insert({
-      id,
-      user_email: userEmail,
-      name: name.trim(),
-    });
+    await api("createList", { id, name: name.trim() });
   }, [userEmail]);
 
   const renameDynamicList = useCallback(async (listId: string, name: string) => {
@@ -343,7 +315,7 @@ export function useTazoniser(userEmail: string | null) {
         l.id === listId ? { ...l, name: trimmed } : l
       ),
     }));
-    await getSupabaseBrowser().from("tazoniser_lists").update({ name: trimmed }).eq("id", listId);
+    await api("renameList", { listId, name: trimmed });
   }, []);
 
   const deleteDynamicList = useCallback(async (listId: string) => {
@@ -351,7 +323,7 @@ export function useTazoniser(userEmail: string | null) {
       ...s,
       dynamicLists: s.dynamicLists.filter((l) => l.id !== listId),
     }));
-    await getSupabaseBrowser().from("tazoniser_lists").delete().eq("id", listId);
+    await api("deleteList", { listId });
   }, []);
 
   const addDynamicTask = useCallback(async (listId: string, text: string) => {
@@ -364,14 +336,7 @@ export function useTazoniser(userEmail: string | null) {
         l.id === listId ? { ...l, tasks: [...l.tasks, task] } : l
       ),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").insert({
-      id,
-      user_email: userEmail,
-      list_id: listId,
-      title: task.text,
-      done: false,
-      comment: "",
-    });
+    await api("addTask", { id, listId, text: task.text });
   }, [userEmail]);
 
   const removeDynamicTask = useCallback(async (listId: string, taskId: string) => {
@@ -381,7 +346,7 @@ export function useTazoniser(userEmail: string | null) {
         l.id === listId ? { ...l, tasks: l.tasks.filter((t) => t.id !== taskId) } : l
       ),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").delete().eq("id", taskId);
+    await api("deleteTask", { taskId });
   }, []);
 
   const completeDynamicTask = useCallback(async (listId: string, taskId: string) => {
@@ -394,7 +359,7 @@ export function useTazoniser(userEmail: string | null) {
         return { ...l, tasks: l.tasks.filter((t) => t.id !== taskId), done: [...l.done, task] };
       }),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").update({ done: true }).eq("id", taskId);
+    await api("updateTask", { taskId, done: true });
   }, []);
 
   const uncompleteDynamicTask = useCallback(async (listId: string, taskId: string) => {
@@ -407,7 +372,7 @@ export function useTazoniser(userEmail: string | null) {
         return { ...l, done: l.done.filter((t) => t.id !== taskId), tasks: [...l.tasks, task] };
       }),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").update({ done: false }).eq("id", taskId);
+    await api("updateTask", { taskId, done: false });
   }, []);
 
   const removeDynamicDoneTask = useCallback(async (listId: string, taskId: string) => {
@@ -417,7 +382,7 @@ export function useTazoniser(userEmail: string | null) {
         l.id === listId ? { ...l, done: l.done.filter((t) => t.id !== taskId) } : l
       ),
     }));
-    await getSupabaseBrowser().from("tazoniser_tasks").delete().eq("id", taskId);
+    await api("deleteTask", { taskId });
   }, []);
 
   const addCommentToDynamicTask = useCallback(
@@ -432,7 +397,7 @@ export function useTazoniser(userEmail: string | null) {
             : l
         ),
       }));
-      await getSupabaseBrowser().from("tazoniser_tasks").update({ comment: trimmed }).eq("id", taskId);
+      await api("updateTask", { taskId, comment: trimmed });
     },
     []
   );
@@ -448,13 +413,7 @@ export function useTazoniser(userEmail: string | null) {
     setState((s) =>
       updateTaskInState(s, taskId, (t) => ({ ...t, subTasks: [...t.subTasks, subTask] }))
     );
-    await getSupabaseBrowser().from("tazoniser_subtasks").insert({
-      id,
-      task_id: taskId,
-      user_email: userEmail,
-      title: subTask.text,
-      done: false,
-    });
+    await api("addSubTask", { id, taskId, text: subTask.text });
   }, [userEmail]);
 
   const toggleSubTask = useCallback(async (taskId: string, subTaskId: string, done: boolean) => {
@@ -464,7 +423,7 @@ export function useTazoniser(userEmail: string | null) {
         subTasks: t.subTasks.map((st) => (st.id === subTaskId ? { ...st, done } : st)),
       }))
     );
-    await getSupabaseBrowser().from("tazoniser_subtasks").update({ done }).eq("id", subTaskId);
+    await api("toggleSubTask", { subTaskId, done });
   }, []);
 
   const removeSubTask = useCallback(async (taskId: string, subTaskId: string) => {
@@ -474,7 +433,7 @@ export function useTazoniser(userEmail: string | null) {
         subTasks: t.subTasks.filter((st) => st.id !== subTaskId),
       }))
     );
-    await getSupabaseBrowser().from("tazoniser_subtasks").delete().eq("id", subTaskId);
+    await api("deleteSubTask", { subTaskId });
   }, []);
 
   // ── Sharing ───────────────────────────────────────────────────
@@ -490,9 +449,7 @@ export function useTazoniser(userEmail: string | null) {
           : l
       ),
     }));
-    await getSupabaseBrowser()
-      .from("tazoniser_list_members")
-      .upsert({ list_id: listId, user_email: trimmed });
+    await api("inviteMember", { listId, memberEmail: trimmed });
   }, [userEmail]);
 
   const removeFromList = useCallback(async (listId: string, memberEmail: string) => {
@@ -504,11 +461,7 @@ export function useTazoniser(userEmail: string | null) {
           : l
       ),
     }));
-    await getSupabaseBrowser()
-      .from("tazoniser_list_members")
-      .delete()
-      .eq("list_id", listId)
-      .eq("user_email", memberEmail);
+    await api("removeMember", { listId, memberEmail });
   }, []);
 
   return {
