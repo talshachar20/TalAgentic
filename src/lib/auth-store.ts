@@ -9,7 +9,10 @@
 import { getSupabase } from "./supabase";
 
 // In-memory session store: token → email
-const sessions = new Map<string, string>();
+// Kept on globalThis so every API route shares one map and it survives
+// dev-server hot reloads (otherwise each route bundle gets its own empty Map).
+const globalForSessions = globalThis as unknown as { __csSessions?: Map<string, string> };
+const sessions = (globalForSessions.__csSessions ??= new Map<string, string>());
 
 async function hashPassword(password: string): Promise<string> {
   const encoder = new TextEncoder();

@@ -81,14 +81,15 @@ export function TaskList({
           value={newTaskText}
           onChange={(e) => setNewTaskText(e.target.value)}
           placeholder={placeholder}
-          className="flex-1 px-4 py-2.5 bg-white border border-calm-200 rounded-xl text-slate-700 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-calm-400 focus:border-transparent transition-shadow"
+          className="flex-1 min-w-0 px-4 py-2.5 bg-white border border-calm-200 rounded-xl text-slate-700 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-calm-400 focus:border-transparent transition-shadow"
         />
         <button
           type="submit"
           disabled={!newTaskText.trim()}
-          className="px-4 py-2.5 bg-calm-600 hover:bg-calm-700 disabled:bg-calm-200 disabled:text-calm-400 text-white text-sm font-medium rounded-xl transition-colors"
+          className="flex-none inline-flex items-center gap-1 px-4 py-2.5 min-h-[42px] bg-calm-600 hover:bg-calm-700 disabled:bg-calm-200 disabled:text-calm-400 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors whitespace-nowrap"
           aria-label="Add task"
         >
+          <span aria-hidden="true" className="text-base leading-none">+</span>
           Add
         </button>
       </form>

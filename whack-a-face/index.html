@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Whack-a-Face! 🎮</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen" class="screen active">
+      <div class="setup-container">
+        <h1 class="game-title">🔨 Whack-a-Face!</h1>
+        <p class="subtitle">Upload a face and whack it before it escapes!</p>
+
+        <div class="upload-section">
+          <h2>1. Upload Your Face</h2>
+          <div class="upload-area" id="upload-area">
+            <label for="face-upload" class="upload-label">
+              <span class="upload-icon">📸</span>
+              <span class="upload-text">Click to upload a face photo</span>
+            </label>
+            <input type="file" id="face-upload" accept="image/*">
+            <img id="preview" class="preview-img" alt="Preview">
+          </div>
+          <p class="hint">💡 For best results, use a clear face photo</p>
+        </div>
+
+        <div class="difficulty-section">
+          <h2>2. Choose Difficulty</h2>
+          <div class="difficulty-buttons">
+            <button class="diff-btn" data-level="easy">
+              <span class="diff-icon">😊</span>
+              <span class="diff-name">Easy</span>
+              <span class="diff-desc">Slow & predictable</span>
+            </button>
+            <button class="diff-btn" data-level="medium">
+              <span class="diff-icon">😤</span>
+              <span class="diff-name">Medium</span>
+              <span class="diff-desc">Faster & trickier</span>
+            </button>
+            <button class="diff-btn" data-level="hard">
+              <span class="diff-icon">🤯</span>
+              <span class="diff-name">Hard</span>
+              <span class="diff-desc">Lightning fast!</span>
+            </button>
+          </div>
+        </div>
+
+        <button id="start-btn" class="start-btn" disabled>
+          🚀 Start Game!
+        </button>
+        <p id="start-warning" class="warning-text">Please upload a photo and choose a difficulty</p>
+      </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="screen">
+      <!-- Score Panel (top-left) -->
+      <div id="score-panel">
+        <div class="score-item">
+          <span class="score-label">🎯 Score</span>
+          <span id="score" class="score-value">0</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">📊 Level</span>
+          <span id="level" class="score-value">Easy</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">👹 Moles</span>
+          <span id="moles-count" class="score-value">0 / 20</span>
+        </div>
+        <div class="score-item">
+          <span class="score-label">🔨 Hits</span>
+          <span id="hits" class="score-value">0</span>
+        </div>
+      </div>
+
+      <!-- Game Board -->
+      <div id="game-board"></div>
+
+      <!-- Hammer (follows mouse) -->
+      <div id="hammer">
+        <div class="hammer-shadow"></div>
+        <span class="hammer-text">🔨</span>
+      </div>
+
+      <!-- Game overlay for pauses -->
+      <div id="game-overlay" class="hidden">
+        <div class="overlay-content">
+          <h2>Get Ready!</h2>
+          <p>Click on the faces to whack them!</p>
+          <p>Hit at least 15 out of 20 to win!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RESULT SCREEN -->
+    <div id="result-screen" class="screen">
+      <div class="result-container">
+        <div id="result-icon" class="result-icon">🏆</div>
+        <h1 id="result-title">Game Over!</h1>
+        <p id="result-message"></p>
+        
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Score</span>
+            <span id="final-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Accuracy</span>
+            <span id="accuracy" class="stat-value">0%</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Difficulty</span>
+            <span id="final-level" class="stat-value">Easy</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Missed</span>
+            <span id="missed" class="stat-value">0</span>
+          </div>
+        </div>
+
+        <div class="result-buttons">
+          <button id="play-again-btn" class="result-btn primary">🔄 Play Again</button>
+          <button id="main-menu-btn" class="result-btn secondary">🏠 Main Menu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

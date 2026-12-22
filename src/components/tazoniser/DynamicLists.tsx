@@ -7,7 +7,7 @@
 // Members (collaborators) can only add/complete/remove tasks.
 // ============================================================
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { TaskList } from "./TaskList";
 import { DoneList } from "./DoneList";
 import type { DynamicList } from "@/hooks/useTazoniser";
@@ -58,6 +58,16 @@ export function DynamicLists({
   const [sharingId, setSharingId] = useState<string | null>(null);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteError, setInviteError] = useState("");
+  const carouselRef = useRef<HTMLDivElement>(null);
+
+  // Carousel mode (below lg): scroll by one card width
+  function scrollCarousel(dir: 1 | -1) {
+    const el = carouselRef.current;
+    if (!el) return;
+    const card = el.firstElementChild as HTMLElement | null;
+    const step = card ? card.offsetWidth + 16 : el.clientWidth;
+    el.scrollBy({ left: dir * step, behavior: "smooth" });
+  }
 
   // Reset invite form when switching to a different share panel
   useEffect(() => {
@@ -154,7 +164,30 @@ export function DynamicLists({
           No custom lists yet — create one above.
         </p>
       ) : (
-        <div className="space-y-5">
+        <div className="relative">
+          {/* Carousel arrows — only when lists don't all fit (below lg) */}
+          {lists.length > 1 && (
+            <div className="flex justify-end gap-1 mb-2 lg:hidden">
+              <button
+                onClick={() => scrollCarousel(-1)}
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-calm-200 text-slate-500 hover:text-calm-700 hover:bg-calm-50 transition-colors"
+                aria-label="Previous list"
+              >
+                ‹
+              </button>
+              <button
+                onClick={() => scrollCarousel(1)}
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-white border border-calm-200 text-slate-500 hover:text-calm-700 hover:bg-calm-50 transition-colors"
+                aria-label="Next list"
+              >
+                ›
+              </button>
+            </div>
+          )}
+        <div
+          ref={carouselRef}
+          className="flex gap-4 overflow-x-auto snap-x snap-mandatory pb-3 lg:grid lg:grid-cols-3 lg:items-start lg:overflow-visible lg:pb-0"
+        >
           {lists.map((list) => {
             const isCollapsed = collapsedLists.has(list.id);
             const isDoneExpanded = expandedDone.has(list.id);
@@ -164,10 +197,10 @@ export function DynamicLists({
             return (
               <div
                 key={list.id}
-                className="border border-calm-200 rounded-2xl overflow-hidden bg-calm-50"
+                className="flex-none w-[85%] sm:w-[calc(50%-0.5rem)] lg:w-auto min-w-0 snap-start border border-calm-200 rounded-2xl overflow-hidden bg-calm-50"
               >
                 {/* List header */}
-                <div className="flex items-center gap-2 px-4 py-3 bg-white border-b border-calm-100">
+                <div className="flex flex-wrap items-center gap-2 px-4 py-3 bg-white border-b border-calm-100">
                   {renamingId === list.id ? (
                     <div className="flex-1 flex gap-2">
                       <input
@@ -189,7 +222,7 @@ export function DynamicLists({
                       {/* List name + collapse */}
                       <button
                         onClick={() => toggleCollapse(list.id)}
-                        className="flex-1 flex items-center gap-2 text-left group"
+                        className="flex-1 min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-left group"
                         aria-expanded={!isCollapsed}
                       >
                         <svg
@@ -357,6 +390,7 @@ export function DynamicLists({
               </div>
             );
           })}
+        </div>
         </div>
       )}
     </div>

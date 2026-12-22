@@ -2,6 +2,100 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Theme palette — dark by default; add class "light" on <html> for the original light theme */
+:root {
+  color-scheme: dark;
+  --c-calm-50: 18 23 17;
+  --c-calm-100: 31 42 29;
+  --c-calm-200: 46 59 43;
+  --c-calm-300: 68 86 64;
+  --c-calm-400: 98 128 87;
+  --c-calm-500: 132 160 120;
+  --c-calm-600: 156 184 145;
+  --c-calm-700: 181 203 171;
+  --c-calm-800: 208 220 203;
+  --c-calm-900: 232 237 230;
+  --c-sand-50: 34 29 22;
+  --c-sand-100: 45 38 29;
+  --c-sand-200: 74 62 47;
+  --c-sand-300: 107 90 68;
+  --c-sand-400: 158 127 92;
+  --c-sand-500: 192 158 122;
+  --c-sand-600: 212 191 163;
+  --c-sand-700: 229 217 200;
+  --c-sand-800: 242 237 229;
+  --c-sand-900: 250 248 245;
+  --c-slate-50: 31 37 44;
+  --c-slate-100: 42 49 58;
+  --c-slate-200: 58 67 80;
+  --c-slate-300: 79 89 103;
+  --c-slate-400: 124 135 150;
+  --c-slate-500: 154 165 180;
+  --c-slate-600: 184 193 204;
+  --c-slate-700: 213 219 226;
+  --c-slate-800: 229 233 238;
+  --c-slate-900: 241 245 249;
+  --c-amber-50: 42 33 16;
+  --c-amber-200: 77 59 18;
+  --c-amber-300: 107 81 20;
+  --c-amber-400: 160 122 26;
+  --c-amber-600: 245 196 81;
+  --c-amber-700: 252 211 77;
+  --c-amber-800: 253 230 138;
+  --c-amber-900: 254 243 199;
+  --c-red-50: 42 21 21;
+  --c-red-100: 61 29 29;
+  --c-red-400: 248 113 113;
+  --c-red-500: 239 68 68;
+  --c-white: 26 33 25;
+}
+:root.light {
+  color-scheme: light;
+  --c-calm-50: 245 247 244;
+  --c-calm-100: 232 237 230;
+  --c-calm-200: 208 220 203;
+  --c-calm-300: 173 194 164;
+  --c-calm-400: 132 160 120;
+  --c-calm-500: 98 128 87;
+  --c-calm-600: 77 101 68;
+  --c-calm-700: 61 80 54;
+  --c-calm-800: 51 65 46;
+  --c-calm-900: 43 55 39;
+  --c-sand-50: 250 248 245;
+  --c-sand-100: 242 237 229;
+  --c-sand-200: 229 217 200;
+  --c-sand-300: 212 191 163;
+  --c-sand-400: 192 158 122;
+  --c-sand-500: 178 135 94;
+  --c-sand-600: 158 113 80;
+  --c-sand-700: 132 92 68;
+  --c-sand-800: 108 76 59;
+  --c-sand-900: 88 63 50;
+  --c-slate-50: 248 250 252;
+  --c-slate-100: 241 245 249;
+  --c-slate-200: 226 232 240;
+  --c-slate-300: 203 213 225;
+  --c-slate-400: 148 163 184;
+  --c-slate-500: 100 116 139;
+  --c-slate-600: 71 85 105;
+  --c-slate-700: 51 65 85;
+  --c-slate-800: 30 41 59;
+  --c-slate-900: 15 23 42;
+  --c-amber-50: 255 251 235;
+  --c-amber-200: 253 230 138;
+  --c-amber-300: 252 211 77;
+  --c-amber-400: 251 191 36;
+  --c-amber-600: 217 119 6;
+  --c-amber-700: 180 83 9;
+  --c-amber-800: 146 64 14;
+  --c-amber-900: 120 53 15;
+  --c-red-50: 254 242 242;
+  --c-red-100: 254 226 226;
+  --c-red-400: 248 113 113;
+  --c-red-500: 239 68 68;
+  --c-white: 255 255 255;
+}
+
 :root {
   --font-sans: "Inter", system-ui, -apple-system, sans-serif;
 }
@@ -21,17 +115,17 @@ html {
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #d0dccb;
+  background-color: rgb(var(--c-calm-200));
   border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background-color: #adc2a4;
+  background-color: rgb(var(--c-calm-300));
 }
 
 /* Focus styles — accessible but calm */
 :focus-visible {
-  outline: 2px solid #628057;
+  outline: 2px solid rgb(var(--c-calm-500));
   outline-offset: 2px;
   border-radius: 4px;
 }

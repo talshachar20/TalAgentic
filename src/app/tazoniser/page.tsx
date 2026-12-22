@@ -26,7 +26,7 @@ type Section = "todo" | "done" | "dynamic";
 export default function TazoniserPage() {
   const { user, loading: authLoading, logout } = useAuth();
   const taz = useTazoniser(user?.email ?? null);
-  const [activeSection, setActiveSection] = useState<Section>("todo");
+  const [activeSection, setActiveSection] = useState<Section>("dynamic");
   // Generic Done is a sub-toggle within the todo section
   const [showGenericDone, setShowGenericDone] = useState(false);
 
@@ -99,7 +99,9 @@ export default function TazoniserPage() {
       <PageHeader user={user} onLogout={logout} />
 
       <div className="flex-1 overflow-y-auto">
-        <div className="max-w-2xl mx-auto px-4 py-8 space-y-8 animate-fade-in">
+        <div
+          className={`${activeSection === "dynamic" ? "max-w-6xl" : "max-w-2xl"} mx-auto px-4 py-8 space-y-8 animate-fade-in transition-[max-width]`}
+        >
           {/* Page title */}
           <div>
             <h1 className="text-2xl font-semibold text-calm-800 tracking-tight">

@@ -1,5 +1,7 @@
 import type { Config } from "tailwindcss";
 
+const v = (name: string) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 const config: Config = {
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
@@ -8,35 +10,14 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      // Colors resolve to CSS variables (see globals.css) so the theme can switch
       colors: {
-        // Calming, muted palette — sage, slate, warm sand
-        calm: {
-          50: "#f5f7f4",
-          100: "#e8ede6",
-          200: "#d0dccb",
-          300: "#adc2a4",
-          400: "#84a078",
-          500: "#628057",
-          600: "#4d6544",
-          700: "#3d5036",
-          800: "#33412e",
-          900: "#2b3727",
-        },
-        sand: {
-          50: "#faf8f5",
-          100: "#f2ede5",
-          200: "#e5d9c8",
-          300: "#d4bfa3",
-          400: "#c09e7a",
-          500: "#b2875e",
-          600: "#9e7150",
-          700: "#845c44",
-          800: "#6c4c3b",
-          900: "#583f32",
-        },
-        slate: {
-          // Using Tailwind's existing slate — good enough
-        },
+        calm: {50: v("calm-50"), 100: v("calm-100"), 200: v("calm-200"), 300: v("calm-300"), 400: v("calm-400"), 500: v("calm-500"), 600: v("calm-600"), 700: v("calm-700"), 800: v("calm-800"), 900: v("calm-900")},
+        sand: {50: v("sand-50"), 100: v("sand-100"), 200: v("sand-200"), 300: v("sand-300"), 400: v("sand-400"), 500: v("sand-500"), 600: v("sand-600"), 700: v("sand-700"), 800: v("sand-800"), 900: v("sand-900")},
+        slate: {50: v("slate-50"), 100: v("slate-100"), 200: v("slate-200"), 300: v("slate-300"), 400: v("slate-400"), 500: v("slate-500"), 600: v("slate-600"), 700: v("slate-700"), 800: v("slate-800"), 900: v("slate-900")},
+        amber: {50: v("amber-50"), 200: v("amber-200"), 300: v("amber-300"), 400: v("amber-400"), 600: v("amber-600"), 700: v("amber-700"), 800: v("amber-800"), 900: v("amber-900")},
+        red: {50: v("red-50"), 100: v("red-100"), 400: v("red-400"), 500: v("red-500")},
+        white: v("white"),
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
